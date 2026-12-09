@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="ui.css">
+<style>body{background:radial-gradient(ellipse at 50% 40%,#0f6a48,#0A4D34 55%,#06301f)}
+#lg{position:absolute;left:50%;top:40%;width:620px;transform:translate(-50%,-50%);opacity:0}
+.u{position:absolute;left:0;right:0;text-align:center;direction:rtl;opacity:0}
+#a{top:720px;font-size:46px;color:#FBF8F1}#b{top:800px;font-size:40px;color:#DAB146;font-weight:700;direction:ltr;font-family:Num,U}
+#line{position:absolute;left:50%;top:700px;height:3px;background:#DAB146;transform:translateX(-50%);width:0}</style></head><body>
+<img id="lg" src="logo_stacked.png"><div id="line"></div><div class="u" id="a">مزید خبروں اور تجزیوں کے لیے</div><div class="u" id="b">pakistandiary.pk</div>
+<script>const c=(x)=>Math.max(0,Math.min(1,x)),e=x=>{x=c(x);return 1-Math.pow(1-x,3)};
+window.setT=t=>{const p=e(t/1.0);const lg=document.getElementById('lg');lg.style.opacity=p;lg.style.transform=`translate(-50%,-50%) scale(${0.9+0.1*p+0.02*t/5})`;
+document.getElementById('line').style.width=(560*e((t-0.6)/0.8))+'px';
+for(const[id,a] of [['a',0.9],['b',1.3]]){const q=e((t-a)/0.6);const el=document.getElementById(id);el.style.opacity=q;el.style.transform=`translateY(${(1-q)*20}px)`;}
+const o=1-c((t-4.4)/0.8);document.body.style.opacity=o;};
+document.fonts.ready.then(()=>{const i=document.getElementById('lg');(i.complete?Promise.resolve():new Promise(r=>i.onload=r)).then(()=>window.READY=true)});</script></body></html>

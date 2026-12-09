@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="ui.css">
+<style>html,body{background:transparent!important}.vig{display:none}
+.pc{position:absolute;inset:0;direction:rtl}
+.pc .bg{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(28px) brightness(.35) saturate(.7)}
+.pc .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,20,14,.92) 0%,rgba(6,20,14,.7) 45%,rgba(0,0,0,.1) 75%)}
+.pc .ph{position:absolute;right:150px;top:140px;width:600px;height:800px;background-size:cover;background-position:center top;border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.6);outline:6px solid #DAB146;outline-offset:-6px}
+.pc .tx{position:absolute;right:850px;left:110px;top:220px;text-align:right}
+.pc .kk{display:inline-block;font-size:44px;color:#111;background:#DAB146;padding:0 26px 10px;border-radius:4px}
+.pc .nm{font-size:118px;line-height:1.8;margin-top:20px;text-shadow:0 4px 20px #000}
+.pc .ti{font-size:52px;color:#cfe3d8;margin-top:-10px}
+.pc .q{margin-top:56px;font-size:66px;line-height:1.9;padding:18px 40px 30px;border-right:10px solid #e04a3a;background:rgba(0,0,0,.45);border-radius:8px;text-wrap:balance}
+.pc .q2{font-size:40px;color:#DAB146;margin-top:18px}
+.pc .cr{position:absolute;left:60px;bottom:40px;font-size:30px;color:rgba(255,255,255,.75)}
+.pc2{position:absolute;inset:0;direction:rtl}
+.pc2 .bg{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(30px) brightness(.3) saturate(.7)}
+.pc2 .ph{position:absolute;left:70px;top:150px;width:1180px;height:708px;background-size:cover;border-radius:10px;box-shadow:0 30px 80px rgba(0,0,0,.6);outline:5px solid #DAB146;outline-offset:-5px}
+.pc2 .cap{position:absolute;left:70px;top:872px;font-size:30px;color:rgba(255,255,255,.8);direction:rtl}
+.pc2 .tx{position:absolute;right:70px;width:560px;top:150px;text-align:right}
+.pc2 .kk{display:inline-block;font-size:42px;color:#111;background:#DAB146;padding:0 24px 10px;border-radius:4px}
+.pc2 .nm{font-size:100px;line-height:1.8;margin-top:14px;text-shadow:0 4px 20px #000;white-space:nowrap}
+.pc2 .ti{font-size:46px;color:#cfe3d8;margin-top:-8px}
+.pc2 .q{margin-top:40px;font-size:56px;line-height:1.9;padding:14px 30px 24px;border-right:10px solid #e04a3a;background:rgba(0,0,0,.45);border-radius:8px}
+.pc2 .q2{font-size:34px;color:#DAB146;margin-top:16px;line-height:1.8}
+</style>
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script></head><body><div id="ui"></div>
+<script type="module">
+import {UI} from './ui.js';
+const ui=new UI(document.getElementById('ui'),1920,1080);
+const S=new URLSearchParams(location.hash.slice(1)).get('s');
+let el;const R=document.getElementById('ui');
+const card=(img,kk,nm,ti,q,q2)=>{const d=document.createElement('div');d.className='pc';d.innerHTML=`<div class="bg" style="background-image:url(${img})"></div><div class="shade"></div><div class="ph" style="background-image:url(${img})"></div><div class="tx"><div class="kk">${kk}</div><div class="nm">${nm}</div><div class="ti">${ti}</div><div class="q">${q}</div>${q2?`<div class="q2">${q2}</div>`:''}</div><div class="cr">فائل فوٹو</div>`;R.appendChild(d);};
+const card2=(img,pos,kk,nm,ti,q,q2)=>{const d=document.createElement('div');d.className='pc2';d.innerHTML=`<div class="bg" style="background-image:url(${img})"></div><div class="ph" style="background-image:url(${img});background-position:${pos}"></div><div class="cap">تصویر: پی ٹی وی • پریس کانفرنس، اسلام آباد، 6 دسمبر</div><div class="tx"><div class="kk">${kk}</div><div class="nm">${nm}</div><div class="ti">${ti}</div><div class="q">${q}</div>${q2?`<div class="q2">${q2}</div>`:''}</div>`;R.appendChild(d);};
+const O={
+ bugti2:()=>card2('pc_bugti.jpg','30% 40%','بقول','سرفراز بگٹی','وزیرِ اعلیٰ بلوچستان','«تقریباً 2000 کلو بارود سے بھری گاڑی کیمپ کی طرف بڑھی»',''),
+ naqvi2:()=>card2('pc_naqvi.jpg','75% 40%','دعویٰ','محسن نقوی','وفاقی وزیرِ داخلہ','«حملے کی منصوبہ بندی بھارتی خفیہ ایجنسی "را" نے کی»','ثبوت ابھی منظرِ عام پر نہیں لائے گئے • بھارت ایسے الزامات کی تردید کرتا رہا ہے'),
+ bugti:()=>card('img_bugti.png','بقول','میر سرفراز بگٹی','وزیرِ اعلیٰ بلوچستان','«تقریباً 2000 کلو بارود سے بھری گاڑی کیمپ کی طرف بڑھی»','پریس کانفرنس، اسلام آباد • 6 دسمبر'),
+ naqvi:()=>card('img_naqvi.png','دعویٰ','محسن نقوی','وفاقی وزیرِ داخلہ','«حملے کی منصوبہ بندی بھارتی خفیہ ایجنسی "را" نے کی»','ثبوت ابھی منظرِ عام پر نہیں لائے گئے • بھارت ایسے الزامات کی تردید کرتا رہا ہے'),
+ k_night:()=>ui.kicker('4 اور 5 دسمبر کی درمیانی رات','ریکوڈک، ضلع چاغی'),
+ k_ssg:()=>ui.kicker('5 دسمبر • رات گئے','ایس ایس جی آپریشن مکمل'),
+ stats:()=>ui.stats([['7','حملہ آور مارے گئے'],['1000+','ملازمین محفوظ مقام پر منتقل']],'بقول وفاقی حکومت'),
+ loss:()=>ui.loss('8','ملازمین جاں بحق',[['5','پاکستانی'],['1','آسٹریلوی'],['2','جنوبی افریقی']],'دفترِ خارجہ • بیرک'),
+ k_loc:()=>{const k=ui.kicker('محلِ وقوع','افغانستان اور ایران کی سرحد کے قریب');k.style.top='auto';k.style.bottom='130px';return k},
+ res:()=>ui.stats([['1.46 کروڑ ٹن','تانبا (ممکنہ ذخائر)'],['2.6 کروڑ اونس','سونا (ممکنہ ذخائر)']],'بیرک کا تخمینہ'),
+ own:()=>{const e=ui.ownership([[50,'بیرک (کینیڈا)','#f0c66b'],[25,'وفاقی سرکاری کمپنیاں','#3fa66b'],[25,'حکومتِ بلوچستان','#4a8fd8']]);ui.ring(e,99,0);return e},
+ k_2028:()=>ui.kicker('پہلی پیداوار کا ہدف','2028 کے آخر تک'),
+ stamp:()=>ui.stamp('تمام کام معطل','بیرک مائننگ • دوبارہ آغاز کی کوئی تاریخ نہیں'),
+ quote:()=>ui.quote('سرمایہ کار اب کان کنی کے شعبے کے لیے زیادہ خطرہ محسوس کر سکتے ہیں','تجزیہ کار، جے ایس گلوبل'),
+ k_gov:()=>ui.kicker('حکومتِ پاکستان','صوبے میں سکیورٹی مزید سخت کی جائے گی'),
+ t_rdmc:()=>ui.tag('بشکریہ: ریکوڈک مائننگ کمپنی • منصوبے کا خاکہ'),
+ t_sym:()=>ui.tag('علامتی فوٹیج'),
+ t_file:()=>ui.tag('فائل فوٹیج'),
+};
+const e=O[S]();
+document.querySelectorAll('.el').forEach(x=>{x.style.opacity=1;const c=x.className;
+ x.style.transform=/panel|own/.test(c)?'translateY(-50%)':/stamp/.test(c)?'translate(-50%,-50%) rotate(-4deg)':/quote|question|title/.test(c)?'translate(-50%,-50%)':'none';});
+const imgs=[...document.querySelectorAll('.ph')];
+await document.fonts.ready;await new Promise(r=>setTimeout(r,300));
+window.READY=true;
+</script></body></html>

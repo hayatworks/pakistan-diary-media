@@ -1,0 +1,126 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:UrduSans;src:url('fonts/NotoSansArabic.ttf')}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#000;font-family:UrduSans,sans-serif;color:#fff}
+canvas{position:absolute;inset:0}
+.lbl{position:absolute;transform:translate(-50%,0);white-space:nowrap;direction:rtl;font-size:46px;font-weight:600;
+  text-shadow:0 2px 12px #000,0 0 4px #000;opacity:0}
+.kick{position:absolute;right:90px;top:70px;direction:rtl;text-align:right;opacity:0}
+.kick .a{font-size:40px;font-weight:600;color:#f0c66b;text-shadow:0 2px 10px #000}
+.kick .b{font-size:64px;font-weight:700;line-height:1.5;text-shadow:0 3px 16px #000}
+.card{position:absolute;direction:rtl;text-align:right;opacity:0;padding:22px 34px 28px;border-radius:14px;
+  background:rgba(5,10,22,.62);backdrop-filter:blur(6px);border-right:6px solid #f0c66b}
+.card .a{font-size:34px;color:#cfd8e6}.card .b{font-size:60px;font-weight:700;line-height:1.45}
+.vig{position:absolute;inset:0;background:radial-gradient(closest-side at 50% 50%,transparent 60%,rgba(0,0,0,.55));pointer-events:none}
+</style>
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+</head><body>
+<div class="vig"></div>
+<div id="ui"></div>
+<script type="module">
+import * as THREE from 'three';
+const W=1920,H=1080,R=1;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(32,W/H,0.01,100);
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H); renderer.setPixelRatio(1);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+const L=new THREE.TextureLoader();
+const load=u=>new Promise(r=>L.load(u,t=>{t.anisotropy=8;r(t)}));
+const [day,night,clouds,spec,norm]=await Promise.all(['tex/earth_day_4096.jpg','tex/earth_night_4096.jpg','tex/earth_clouds_1024.png','tex/earth_specular_2048.jpg','tex/earth_normal_2048.jpg'].map(load));
+day.colorSpace=THREE.SRGBColorSpace; night.colorSpace=THREE.SRGBColorSpace;
+
+// stars
+{const g=new THREE.BufferGeometry(),n=6000,p=new Float32Array(n*3);
+ for(let i=0;i<n;i++){const v=new THREE.Vector3().randomDirection().multiplyScalar(40+Math.random()*10);p.set([v.x,v.y,v.z],i*3)}
+ g.setAttribute('position',new THREE.BufferAttribute(p,3));
+ scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:0.06,sizeAttenuation:true,transparent:true,opacity:.8})));}
+
+const sun=new THREE.Vector3(-0.35,0.45,1).normalize();
+// Earth: day/night blend shader
+const earthMat=new THREE.ShaderMaterial({uniforms:{day:{value:day},night:{value:night},spec:{value:spec},sun:{value:sun}},
+ vertexShader:`varying vec2 vUv;varying vec3 vN;varying vec3 vW;void main(){vUv=uv;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:`uniform sampler2D day,night,spec;uniform vec3 sun;varying vec2 vUv;varying vec3 vN;varying vec3 vW;
+ void main(){float d=dot(normalize(vN),sun);float k=smoothstep(-0.15,0.25,d);
+  vec3 dc=texture2D(day,vUv).rgb;vec3 nc=texture2D(night,vUv).rgb*1.6;
+  vec3 V=normalize(cameraPosition-vW);vec3 Hh=normalize(sun+V);float s=pow(max(dot(normalize(vN),Hh),0.),40.)*texture2D(spec,vUv).r*0.6;
+  vec3 c=mix(nc,dc*(0.35+0.85*max(d,0.)),k)+s*k;
+  float rim=pow(1.-max(dot(normalize(vN),V),0.),3.);c+=vec3(0.3,0.55,1.)*rim*0.35*k;
+  gl_FragColor=vec4(c,1.);}`});
+const earth=new THREE.Mesh(new THREE.SphereGeometry(R,192,192),earthMat);scene.add(earth);
+const cloudMesh=new THREE.Mesh(new THREE.SphereGeometry(R*1.006,128,128),new THREE.MeshLambertMaterial({map:clouds,transparent:true,opacity:.55,depthWrite:false}));
+scene.add(cloudMesh);
+scene.add(new THREE.AmbientLight(0xffffff,0.15));const dl=new THREE.DirectionalLight(0xffffff,1.6);dl.position.copy(sun);scene.add(dl);
+// atmosphere glow
+const atm=new THREE.Mesh(new THREE.SphereGeometry(R*1.03,96,96),new THREE.ShaderMaterial({side:THREE.BackSide,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,
+ vertexShader:`varying vec3 vN;varying vec3 vW;void main(){vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:`varying vec3 vN;varying vec3 vW;void main(){vec3 V=normalize(cameraPosition-vW);float i=pow(max(0.62-dot(vN,V),0.),3.0);gl_FragColor=vec4(0.35,0.62,1.0,1.0)*i*1.1;}`}));
+scene.add(atm);
+
+const deg=Math.PI/180;
+function ll(lat,lon,r=R){const phi=(90-lat)*deg,th=(lon+180)*deg;return new THREE.Vector3(-r*Math.sin(phi)*Math.cos(th),r*Math.cos(phi),r*Math.sin(phi)*Math.sin(th));}
+const P={isb:[33.68,73.05],bj:[39.90,116.40],jq:[40.96,100.29]};
+function marker(lat,lon){const g=new THREE.Group();
+  const dot=new THREE.Mesh(new THREE.SphereGeometry(0.008,24,24),new THREE.MeshBasicMaterial({color:0xf0c66b}));
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.014,0.018,48),new THREE.MeshBasicMaterial({color:0xf0c66b,transparent:true,side:THREE.DoubleSide}));
+  const p=ll(lat,lon,R*1.002);dot.position.copy(p);ring.position.copy(p);ring.lookAt(p.clone().multiplyScalar(2));
+  g.add(dot,ring);g.userData={dot,ring,p};g.visible=false;scene.add(g);return g;}
+function arc(a,b,h=0.18,n=200){const A=ll(...a),Bv=ll(...b);const pts=[];
+  for(let i=0;i<=n;i++){const t=i/n;const v=A.clone().lerp(Bv,t).normalize().multiplyScalar(R*(1.004+h*Math.sin(Math.PI*t)));pts.push(v)}
+  const geo=new THREE.BufferGeometry().setFromPoints(pts);const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color:0xf0c66b,linewidth:3}));
+  line.geometry.setDrawRange(0,0);scene.add(line);line.userData.n=n;return line;}
+
+const ui=document.getElementById('ui');
+function lbl(txt){const d=document.createElement('div');d.className='lbl';d.textContent=txt;ui.appendChild(d);return d;}
+function kick(a,b){const d=document.createElement('div');d.className='kick';d.innerHTML=`<div class="a">${a}</div><div class="b">${b}</div>`;ui.appendChild(d);return d;}
+function card(x,y,a,b){const d=document.createElement('div');d.className='card';d.style.left=x+'px';d.style.top=y+'px';d.innerHTML=`<div class="a">${a}</div><div class="b">${b}</div>`;ui.appendChild(d);return d;}
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),ease=x=>{x=clamp(x,0,1);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const fade=(el,t,a,b=1e9,d=.6)=>{const p=Math.min(ease((t-a)/d),ease((b-t)/d));el.style.opacity=p;el.style.transform=(el.className=='lbl'?'translate(-50%,0) ':'')+`translateY(${(1-p)*20}px)`;};
+function place(el,v,dy=26){camera.updateMatrixWorld();scene.updateMatrixWorld(true);const s=v.clone().project(camera);el.style.left=((s.x+1)/2*W)+'px';el.style.top=((1-s.y)/2*H+dy)+'px';
+  const facing=v.clone().normalize().dot(camera.position.clone().normalize())>0.2;if(!facing)el.style.opacity=0;}
+function camLL(lat,lon,dist){const p=ll(lat,lon,dist);camera.position.copy(p);camera.up.set(0,1,0);camera.lookAt(0,0,0);}
+function lerp(a,b,t){return a+(b-a)*t}
+
+const SC=location.hash.slice(1)||'select';
+let setT;
+if(SC==='select'){
+  const mi=marker(...P.isb),mb=marker(...P.bj),line=arc(P.isb,P.bj,0.12);
+  const li=lbl('اسلام آباد'),lb=lbl('بیجنگ');
+  const k1=kick('فروری ۲۰۲۵','سپارکو اور چین کا معاہدہ'),k2=kick('اپریل ۲۰۲۶','ذیشان علی اور خرم داؤد کا انتخاب');
+  setT=t=>{const a=ease(t/9);
+    camLL(lerp(15,30,a),lerp(40,95,a),lerp(5.2,2.75,a));
+    earth.rotation.y=0;cloudMesh.rotation.y=t*0.004;
+    mi.visible=t>4.5;mb.visible=t>7.5;const pulse=1+0.25*Math.sin(t*4);mi.userData.ring.scale.setScalar(pulse);mb.userData.ring.scale.setScalar(pulse);
+    line.geometry.setDrawRange(0,Math.floor(line.userData.n*ease((t-5)/2.6)));
+    fade(li,t,4.6);fade(lb,t,7.6);place(li,mi.userData.p);place(lb,mb.userData.p);
+    if(t<4.6)li.style.opacity=0;if(t<7.6)lb.style.opacity=0;
+    fade(k1,t,1.0,13.5);fade(k2,t,14.0);};
+}
+if(SC==='launch'){
+  const mj=marker(...P.jq);const lj=lbl('جیوچوان لانچ سینٹر');
+  const orbit=new THREE.Group();scene.add(orbit);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(R*1.06,0.003,8,400),new THREE.MeshBasicMaterial({color:0xf0c66b,transparent:true,opacity:0}));
+  orbit.add(ring);orbit.rotation.x=Math.PI/2-41.5*deg;orbit.rotation.y=0.9;
+  const stn=new THREE.Mesh(new THREE.SphereGeometry(0.012,16,16),new THREE.MeshBasicMaterial({color:0xffffff}));orbit.add(stn);
+  const glow=new THREE.Mesh(new THREE.SphereGeometry(0.03,16,16),new THREE.MeshBasicMaterial({color:0xf0c66b,transparent:true,opacity:.35}));orbit.add(glow);
+  const ls=lbl('تیانگونگ');
+  const c1=card(110,190,'لانچ • پاکستانی وقت','صبح ۵:۱۸'),c2=card(110,390,'ڈاکنگ • تقریباً','صبح ۸:۵۶'),c3=card(110,590,'بلندی','تقریباً ۳۸۰ کلومیٹر');
+  const k=kick('۲۵ نومبر ۲۰۲۶','شینژو-۲۴ کا سفر');
+  setT=t=>{const a=ease(t/4),b=ease((t-9)/7);
+    const dist=lerp(lerp(2.6,2.2,a),4.6,b);camLL(lerp(34,25,b),lerp(100,95,b),dist);
+    cloudMesh.rotation.y=t*0.004;mj.visible=true;mj.userData.ring.scale.setScalar(1+0.3*Math.sin(t*4));
+    place(lj,mj.userData.p);fade(lj,t,0.6,9.0);
+    ring.material.opacity=0.85*ease((t-10)/2);const ang=t*0.35;stn.position.set(Math.cos(ang)*R*1.06,Math.sin(ang)*R*1.06,0);glow.position.copy(stn.position);
+    stn.visible=glow.visible=t>11;orbit.updateMatrixWorld(true);const wp=stn.position.clone().applyMatrix4(orbit.matrixWorld);place(ls,wp,-80);fade(ls,t,12);if(t<12)ls.style.opacity=0;
+    fade(k,t,0.3);fade(c1,t,1.2);fade(c2,t,4.5);fade(c3,t,12.5);};
+}
+window.setT=t=>{setT(t);const c=camera.position.clone().normalize();const up=new THREE.Vector3(0,1,0);
+const side=new THREE.Vector3().crossVectors(up,c).normalize();const sd=c.clone().multiplyScalar(0.85).add(side.multiplyScalar(-0.45)).add(up.multiplyScalar(0.3)).normalize();
+earthMat.uniforms.sun.value.copy(sd);dl.position.copy(sd);orbit_update();renderer.render(scene,camera);};
+function orbit_update(){scene.updateMatrixWorld(true);}
+await document.fonts.ready;
+window.READY=true;
+</script></body></html>

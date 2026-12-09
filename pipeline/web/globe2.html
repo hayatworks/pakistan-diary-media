@@ -1,0 +1,95 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="ui.css">
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script></head><body><div id="ui"></div>
+<script type="module">
+import * as THREE from 'three';
+import {UI} from './ui.js';
+const W=1920,H=1080,R=1;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(32,W/H,0.01,100);
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H); renderer.setPixelRatio(1);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+const L=new THREE.TextureLoader();
+const load=u=>new Promise(r=>L.load(u,t=>{t.anisotropy=8;r(t)}));
+const [day,night,clouds,spec,norm]=await Promise.all(['tex/earth_day_4096.jpg','tex/earth_night_4096.jpg','tex/earth_clouds_1024.png','tex/earth_specular_2048.jpg','tex/earth_normal_2048.jpg'].map(load));
+day.colorSpace=THREE.SRGBColorSpace; night.colorSpace=THREE.SRGBColorSpace;
+
+// stars
+{const g=new THREE.BufferGeometry(),n=6000,p=new Float32Array(n*3);
+ for(let i=0;i<n;i++){const v=new THREE.Vector3().randomDirection().multiplyScalar(40+Math.random()*10);p.set([v.x,v.y,v.z],i*3)}
+ g.setAttribute('position',new THREE.BufferAttribute(p,3));
+ scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:0.06,sizeAttenuation:true,transparent:true,opacity:.8})));}
+
+const sun=new THREE.Vector3(-0.35,0.45,1).normalize();
+// Earth: day/night blend shader
+const earthMat=new THREE.ShaderMaterial({uniforms:{day:{value:day},night:{value:night},spec:{value:spec},sun:{value:sun}},
+ vertexShader:`varying vec2 vUv;varying vec3 vN;varying vec3 vW;void main(){vUv=uv;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:`uniform sampler2D day,night,spec;uniform vec3 sun;varying vec2 vUv;varying vec3 vN;varying vec3 vW;
+ void main(){float d=dot(normalize(vN),sun);float k=smoothstep(-0.15,0.25,d);
+  vec3 dc=texture2D(day,vUv).rgb;vec3 nc=texture2D(night,vUv).rgb*1.6;
+  vec3 V=normalize(cameraPosition-vW);vec3 Hh=normalize(sun+V);float s=pow(max(dot(normalize(vN),Hh),0.),40.)*texture2D(spec,vUv).r*0.6;
+  vec3 c=mix(nc,dc*(0.35+0.85*max(d,0.)),k)+s*k;
+  float rim=pow(1.-max(dot(normalize(vN),V),0.),3.);c+=vec3(0.3,0.55,1.)*rim*0.35*k;
+  gl_FragColor=vec4(c,1.);}`});
+const earth=new THREE.Mesh(new THREE.SphereGeometry(R,192,192),earthMat);scene.add(earth);
+const cloudMesh=new THREE.Mesh(new THREE.SphereGeometry(R*1.006,128,128),new THREE.MeshLambertMaterial({map:clouds,transparent:true,opacity:.55,depthWrite:false}));
+scene.add(cloudMesh);
+scene.add(new THREE.AmbientLight(0xffffff,0.15));const dl=new THREE.DirectionalLight(0xffffff,1.6);dl.position.copy(sun);scene.add(dl);
+// atmosphere glow
+const atm=new THREE.Mesh(new THREE.SphereGeometry(R*1.03,96,96),new THREE.ShaderMaterial({side:THREE.BackSide,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,
+ vertexShader:`varying vec3 vN;varying vec3 vW;void main(){vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:`varying vec3 vN;varying vec3 vW;void main(){vec3 V=normalize(cameraPosition-vW);float i=pow(max(0.62-dot(vN,V),0.),3.0);gl_FragColor=vec4(0.35,0.62,1.0,1.0)*i*1.1;}`}));
+scene.add(atm);
+
+const deg=Math.PI/180;
+function ll(lat,lon,r=R){const phi=(90-lat)*deg,th=(lon+180)*deg;return new THREE.Vector3(-r*Math.sin(phi)*Math.cos(th),r*Math.cos(phi),r*Math.sin(phi)*Math.sin(th));}
+const P={isb:[33.68,73.05],bj:[39.90,116.40],jq:[40.96,100.29]};
+function marker(lat,lon){const g=new THREE.Group();
+  const dot=new THREE.Mesh(new THREE.SphereGeometry(0.008,24,24),new THREE.MeshBasicMaterial({color:0xf0c66b}));
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.014,0.018,48),new THREE.MeshBasicMaterial({color:0xf0c66b,transparent:true,side:THREE.DoubleSide}));
+  const p=ll(lat,lon,R*1.002);dot.position.copy(p);ring.position.copy(p);ring.lookAt(p.clone().multiplyScalar(2));
+  g.add(dot,ring);g.userData={dot,ring,p};g.visible=false;scene.add(g);return g;}
+function arc(a,b,h=0.18,n=200){const A=ll(...a),Bv=ll(...b);const pts=[];
+  for(let i=0;i<=n;i++){const t=i/n;const v=A.clone().lerp(Bv,t).normalize().multiplyScalar(R*(1.004+h*Math.sin(Math.PI*t)));pts.push(v)}
+  const geo=new THREE.BufferGeometry().setFromPoints(pts);const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color:0xf0c66b,linewidth:3}));
+  line.geometry.setDrawRange(0,0);scene.add(line);line.userData.n=n;return line;}
+
+
+const ui=new UI(document.getElementById('ui'),W,H);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),ease=x=>{x=clamp(x,0,1);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2},lerp=(a,b,t)=>a+(b-a)*t;
+const f=(t,a,b)=>clamp((t-a)/(b-a),0,1);
+function camLL(lat,lon,dist,tlat,tlon){const p=ll(lat,lon,dist);camera.position.copy(p);camera.up.set(0,1,0);camera.lookAt(tlat!==undefined?ll(tlat,tlon,R*0.0):new THREE.Vector3());}
+const RD=[29.13,62.06];
+const LB=ui.labels();
+function lab(txt,lat,lon,cls=''){const el=LB.add(txt,cls);const p=ll(lat,lon,R*1.003);return {el,p};}
+function showLab(o,op){LB.at(o.el,o.p,camera,op);const facing=o.p.clone().normalize().dot(camera.position.clone().normalize())>0.3;if(!facing)o.el.style.opacity=0;}
+const SC=new URLSearchParams(location.hash.slice(1)).get('s')||'hook';
+let tick,sunMode=t=>0;
+const mk=marker(...RD);
+if(SC==='hook'){
+  const title=ui.title('پاکستان ڈائری • خصوصی رپورٹ','ریکوڈک پر حملہ','بلوچستان کے سب سے بڑے معدنی منصوبے پر کیا گزری؟');
+  const lp=lab('پاکستان',30.5,69.8),lr=lab('ریکوڈک • ضلع چاغی',RD[0],RD[1],'gold');
+  const kick=ui.kicker('4 اور 5 دسمبر 2026','رات کی تاریکی میں حملہ');
+  tick=t=>{const a=ease(f(t,4.5,14.5));
+    camLL(lerp(18,27.5,a),lerp(45,63.5,a),lerp(4.6,1.6,a));const sc=camera.position.length()-1;mk.userData.dot.scale.setScalar(sc*1.6);mk.userData.ring.scale.setScalar(sc*1.6*(1+0.3*Math.sin(t*4)));
+    cloudMesh.rotation.y=t*0.003;mk.visible=t>11.3;
+    ui.show(title,t,0.4,5.2,.7);showLab(lp,f(t,7,8)*(1-f(t,11,12)));showLab(lr,f(t,11.6,12.4));ui.show(kick,t,14.8,20.3);};
+  sunMode=t=>ease(f(t,13.5,19));
+}
+if(SC==='borders'){
+  const la=lab('افغانستان',33.2,65.5),li=lab('ایران',31.0,55.5),lp=lab('پاکستان',28.0,68.5),lr=lab('ریکوڈک',RD[0],RD[1],'gold');
+  const kick=ui.kicker('محلِ وقوع','افغانستان اور ایران کی سرحد کے قریب');kick.style.top='auto';kick.style.bottom='120px';
+  tick=t=>{const a=ease(f(t,0,6.5));camLL(lerp(27.5,29,a),lerp(63.5,62,a),lerp(1.6,1.85,a));mk.visible=true;const sc=camera.position.length()-1;mk.userData.dot.scale.setScalar(sc*1.6);mk.userData.ring.scale.setScalar(sc*1.6*(1+0.3*Math.sin(t*4)));
+    showLab(lr,f(t,0.2,0.8));showLab(la,f(t,1.6,2.3));showLab(li,f(t,2.2,2.9));showLab(lp,f(t,2.8,3.5));ui.show(kick,t,0.8,7.2);};
+}
+const tag=ui.tag('تصویرِ زمین: ناسا سیٹلائٹ ڈیٹا');
+window.setT=t=>{tick(t);ui.show(tag,t,0.3,1e9);
+  const c=camera.position.clone().normalize();const up=new THREE.Vector3(0,1,0);
+  const side=new THREE.Vector3().crossVectors(up,c).normalize();
+  const day=c.clone().multiplyScalar(0.85).add(side.clone().multiplyScalar(-0.45)).add(up.clone().multiplyScalar(0.3)).normalize();
+  const night=c.clone().multiplyScalar(-0.75).add(side.clone().multiplyScalar(0.65)).normalize();
+  const k=sunMode(t);const sd=day.clone().lerp(night,k).normalize();
+  earthMat.uniforms.sun.value.copy(sd);dl.position.copy(sd);scene.updateMatrixWorld(true);renderer.render(scene,camera);};
+await document.fonts.ready;window.READY=true;
+</script></body></html>
