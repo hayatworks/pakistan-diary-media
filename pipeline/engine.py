@@ -27,8 +27,8 @@ async def render(S,wd):
             s['nstages']=n+1
             for st in range(n+1):
                 doc=f"<!doctype html><html><head><meta charset='utf-8'><style>{CSS}</style></head><body><div class='shade {s.get('shade','')}'></div>{s['html']}<div class='cr'>{s.get('credit','')}</div><script>document.querySelectorAll('[data-s]').forEach(e=>{{if(+e.dataset.s>{st})e.style.visibility='hidden'}})</script></body></html>"
-                open(f'/home/claude/rd/web/_eng.html','w').write(doc)
-                await pg.goto('file:///home/claude/rd/web/_eng.html'); await pg.evaluate('document.fonts.ready'); await pg.wait_for_timeout(80)
+                hp=f'/home/claude/rd/web/_eng_{abs(hash(wd))}.html'; open(hp,'w').write(doc)
+                await pg.goto('file://'+hp); await pg.evaluate('document.fonts.ready'); await pg.wait_for_timeout(80)
                 await pg.screenshot(path=f'{wd}/ov_{i:02d}_{st}.png',omit_background=True)
         await br.close()
 def sfx(wd):
