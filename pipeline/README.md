@@ -9,3 +9,5 @@
 - Voice: ElevenLabs Saira (hA0RyxVmITMttngSpcOF), eleven_v4 with [pause]/[serious] tags. Music: eleven_music_v2_5. The workspace cannot download ElevenLabs files: the user attaches the generated mp3s.
 - 3D (three.js) scenes are too slow in the cloud (~1 hour). Prefer real footage (Envato, PTV, company media) and photos.
 - Full reports over 100 MB: re-encode (libx264 -preset veryfast -crf 24 -maxrate 4M) before pushing.
+
+- 9:16 REELS (15 Dec, Hayat: reels only, 4 a day): engine.py with "vertical": true in spec.json renders 1080x1920 natively (style_v.css overrides: text block at the bottom, photo fills the frame, credit top-left, watermark at 30% height, end card made vertical automatically). Keep each reel 30-50 s, 4-6 scenes, hook in the first scene.
