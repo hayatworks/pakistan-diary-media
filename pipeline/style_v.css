@@ -17,3 +17,4 @@ html,body{width:1080px;height:1920px}
 .src{right:60px;bottom:200px;font-size:32px}
 .cr{left:30px;bottom:auto;top:150px;font-size:22px}
 .steps{flex-direction:column;gap:20px;margin-top:30px}
+.src{bottom:120px !important}
